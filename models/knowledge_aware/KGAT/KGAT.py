@@ -378,11 +378,11 @@ class KGAT(object):
 
     def _convert_sp_mat_to_sp_tensor(self, X):
         coo = X.tocoo().astype(np.float32)
-        indices = np.mat([coo.row, coo.col]).transpose()
+        indices = np.column_stack((coo.row, coo.col))
         return tf.SparseTensor(indices, coo.data, coo.shape)
 
     def _create_attentive_A_out(self):
-        indices = np.mat([self.all_h_list, self.all_t_list]).transpose()
+        indices = np.column_stack((self.all_h_list, self.all_t_list))
         A = tf.sparse.softmax(tf.SparseTensor(indices, self.A_values, self.A_in.shape))
         return A
 

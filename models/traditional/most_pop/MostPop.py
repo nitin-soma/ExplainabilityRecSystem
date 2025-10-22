@@ -48,7 +48,7 @@ def score(args, train_labels, valid_labels, test_labels):
     for uid in test_labels.keys():
         user_topks[uid] = []
         i = 0
-        while len(user_topks[uid]) < args.k or i < len(most_pop_item_sorted):
+        while len(user_topks[uid]) < args.k and i < len(most_pop_item_sorted):
             pid, pop = most_pop_item_sorted[i]
             if pid in train_labels[uid]:
                 i += 1
@@ -72,6 +72,9 @@ def main():
     parser.add_argument('--k', type=int, default=100, help='')
     parser.add_argument('--evaluate', type=bool, default=True, help='')
     args = parser.parse_args()
+    
+    # Convert dataset name to lowercase for case-insensitive matching
+    args.data = args.data.lower()
     
     train_labels = load_labels(args.data, 'train')
     valid_labels = load_labels(args.data, 'valid')

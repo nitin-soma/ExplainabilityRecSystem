@@ -22,7 +22,10 @@ def main(args, model_params):
             NFM : 'models/matrix_factorization/NFM/main.py',
             FM : 'models/matrix_factorization/FM/main.py',
     }
-    assert args.model in train_files, 'Error, given model name {args.model} not found in available models'
+    # Convert model name and dataset to lowercase for case-insensitive matching
+    args.model = args.model.lower()
+    args.dataset = args.dataset.lower()
+    assert args.model in train_files, f'Error, given model name {args.model} not found in available models'
     ensure_dataset_name(args.dataset)
     TRAIN_FILE_NAME = train_files[args.model]
     CMD = ["python3", os.path.basename(TRAIN_FILE_NAME) , "--dataset" , args.dataset]

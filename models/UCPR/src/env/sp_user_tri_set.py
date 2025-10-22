@@ -34,20 +34,14 @@ def kg_based_get_user_triplet_set(args, kg, user_list, p_hop, n_memory):
             user_history_dict[user] = [[USER, user]]
 
 
-    global g_kg, g_args
-    g_args = args
-    g_kg = kg
-
     with mp.Pool(processes=min(mp.cpu_count(), 5)) as pool:
-        job = partial(_kg_based_get_user_triplet_set, p_hop=max(1,args_tmp['p_hop']), 
+        job = partial(_kg_based_get_user_triplet_set, kg=kg, args=args, p_hop=max(1,args_tmp['p_hop']), 
             KG_RELATION = KG_RELATION, n_memory=args_tmp['n_memory'], n_neighbor=16)
         for u, u_r_set in pool.starmap(job, user_history_dict.items()):
             user_triplet_set[u] = u_r_set
 
-    #del g_kg, g_et_idx2ty, g_args
-    del g_kg, g_args
     return user_triplet_set
-def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n_memory=32, n_neighbor=16):
+def _kg_based_get_user_triplet_set(user, history, kg, args, p_hop=2, KG_RELATION = None, n_memory=32, n_neighbor=16):
     ret = []
     entity_interaction_list = []
 
@@ -62,24 +56,24 @@ def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n
             tails_of_last_hop = ret[-1][2]
         for entity_type, entity in tails_of_last_hop:
             tmp_list = []
-            for k_, v_set in g_kg(entity_type,entity).items():
+            for k_, v_set in kg(entity_type,entity).items():
                 if k_ == SELF_LOOP: continue
                 for v_ in v_set:
-                    if v_ in g_kg(USER):
-                        if v_ in g_args.sp_user_filter: tmp_list.append([k_,v_])
+                    if v_ in kg(USER):
+                        if v_ in args.sp_user_filter: tmp_list.append([k_,v_])
                     else:
-                        # usage g_kg.degrees[etype][eid]        
+                        # usage kg.degrees[etype][eid]        
                         # k_ is the relation, get next entity type for given dataset, ent_type, rel_type
-                        cur_etype = KG_RELATION[g_kg.dataset_name][entity_type][k_]
+                        cur_etype = KG_RELATION[kg.dataset_name][entity_type][k_]
                         
-                        if g_kg.degrees[cur_etype][v_] >= g_args.kg_fre_lower:
+                        if kg.degrees[cur_etype][v_] >= args.kg_fre_lower:
                             tmp_list.append([k_,v_])
                 
                 if h != 0 and len(tmp_list) >= 30: break
                 
 
             if len(tmp_list) == 0:
-                for k_, v_set in g_kg(entity_type,entity).items():
+                for k_, v_set in kg(entity_type,entity).items():
                     for v_ in v_set:
                         tmp_list.append([k_,v_])
                     if h != 0 and len(tmp_list) >= 30: break
@@ -88,9 +82,9 @@ def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n
                 memories_h.append([entity_type,entity])
                 memories_r.append(tail_and_relation[0])
                 # original name is misleading, as they are stored in reverse order
-                # (check KG_based_kg to see that a call to g_kg leads to an output of rel:[entities]. This output is represnted at line 65 as k_,v_set)
+                # (check KG_based_kg to see that a call to kg leads to an output of rel:[entities]. This output is represnted at line 65 as k_,v_set)
                 rel, ent = tail_and_relation[0], tail_and_relation[1] 
-                x_etype = KG_RELATION[g_kg.dataset_name][entity_type][rel]
+                x_etype = KG_RELATION[kg.dataset_name][entity_type][rel]
                 memories_t.append([x_etype, ent])
         if len(memories_h) == 0:
             # added condition to avoid out of range when accessing ret[-1]
@@ -108,7 +102,7 @@ def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n
 
 
 
-def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n_memory=32, n_neighbor=16):
+def _kg_based_get_user_triplet_set_duplicate(user, history, kg, args, p_hop=2, KG_RELATION = None, n_memory=32, n_neighbor=16):
     ret = []
     entity_interaction_list = []
 
@@ -124,26 +118,26 @@ def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n
         #print(tails_of_last_hop)
         for entity_type, entity in tails_of_last_hop:
             tmp_list = []#get(self, eh_type, eh_id=None, relation=None):
-            for k_, v_set in g_kg(entity_type,entity).items():
+            for k_, v_set in kg(entity_type,entity).items():
                 #print(k_, len(v_set))
 
                 if k_ == SELF_LOOP: continue
                 for v_ in v_set:
-                    if v_ in g_kg(USER):#if g_et_idx2ty[v_] == USER:
-                        if v_ in g_args.sp_user_filter: tmp_list.append([k_,v_])
+                    if v_ in kg(USER):#if g_et_idx2ty[v_] == USER:
+                        if v_ in args.sp_user_filter: tmp_list.append([k_,v_])
                     else:
-                        # usage g_kg.degrees[etype][eid]        
+                        # usage kg.degrees[etype][eid]        
                         # k_ is the relation, get next entity type for given dataset, ent_type, rel_type
-                        cur_etype = KG_RELATION[g_kg.dataset_name][entity_type][k_]
-                        #print(g_kg.degrees[cur_etype][v_])
-                        if g_kg.degrees[cur_etype][v_] >= g_args.kg_fre_lower:#g_args.kg_fre_dict[v_] >= g_args.kg_fre_lower:
+                        cur_etype = KG_RELATION[kg.dataset_name][entity_type][k_]
+                        #print(kg.degrees[cur_etype][v_])
+                        if kg.degrees[cur_etype][v_] >= args.kg_fre_lower:#args.kg_fre_dict[v_] >= args.kg_fre_lower:
                             tmp_list.append([k_,v_])
                 
                 if h != 0 and len(tmp_list) >= 30: break
                 
 
             if len(tmp_list) == 0:
-                for k_, v_set in g_kg(entity_type,entity).items():
+                for k_, v_set in kg(entity_type,entity).items():
                     for v_ in v_set:
                         tmp_list.append([k_,v_])
                     if h != 0 and len(tmp_list) >= 30: break
@@ -152,9 +146,9 @@ def _kg_based_get_user_triplet_set(user, history, p_hop=2, KG_RELATION = None, n
                 memories_h.append([entity_type,entity])
                 memories_r.append(tail_and_relation[0])
                 # original name is misleading, as they are stored in reverse order
-                # (check KG_based_kg to see that a call to g_kg leads to an output of rel:[entities]. This output is represnted at line 65 as k_,v_set)
+                # (check KG_based_kg to see that a call to kg leads to an output of rel:[entities]. This output is represnted at line 65 as k_,v_set)
                 rel, ent = tail_and_relation[0], tail_and_relation[1] 
-                x_etype = KG_RELATION[g_kg.dataset_name][entity_type][rel]
+                x_etype = KG_RELATION[kg.dataset_name][entity_type][rel]
                 memories_t.append([x_etype, ent])#[g_et_idx2ty[tail_and_relation[1] ],tail_and_relation[1]])
         #print(len(memories_h),  len(memories_r), len(memories_t))
         if len(memories_h) == 0:

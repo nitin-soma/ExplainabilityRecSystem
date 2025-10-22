@@ -27,7 +27,7 @@ from models.UCPR.src.parser import parse_args
 from models.UCPR.src.para_setting import parameter_path, parameter_path_th
 import collections
 def dcg_at_k(r, k, method=1):
-    r = np.asfarray(r)[:k]
+    r = np.asarray(r, dtype=float)[:k]
     if r.size:
         if method == 0:
             return r[0] + np.sum(r[1:] / np.log2(np.arange(2, r.size + 1)))

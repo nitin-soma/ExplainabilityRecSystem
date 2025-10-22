@@ -143,7 +143,7 @@ class KG_KGE_pretrained(nn.Module):
 
     def _make_distrib(self, distrib):
         """Normalize input numpy vector to distribution."""
-        distrib = np.power(np.array(distrib, dtype=np.float), 0.75)
+        distrib = np.power(np.array(distrib, dtype=float), 0.75)
         distrib = distrib / distrib.sum()
         distrib = torch.FloatTensor(distrib).to(self.device)
         return distrib

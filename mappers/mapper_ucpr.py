@@ -66,9 +66,21 @@ class MapperUCPR(MapperBase):
         # Group relations
         for rid, relation_name in rid2relation_name.items():
             entity_name = rid2entity_name[rid]
-            triplets_grouped_by_rel = kg_df[kg_df.relation == rid]
-            triplets_grouped_by_rel.entity_head = triplets_grouped_by_rel.entity_head.map(eid2new_id[PRODUCT])
-            triplets_grouped_by_rel.entity_tail = triplets_grouped_by_rel.entity_tail.map(eid2new_id[entity_name])
+            triplets_grouped_by_rel = kg_df[kg_df.relation == rid].copy()
+            # Map entity IDs and explicitly handle NaN values
+            entity_head_mapped = triplets_grouped_by_rel.entity_head.astype(str).map(eid2new_id[PRODUCT])
+            entity_tail_mapped = triplets_grouped_by_rel.entity_tail.astype(str).map(eid2new_id[entity_name])
+            
+            # Drop rows with NaN values (entities not in mapping)
+            triplets_grouped_by_rel = triplets_grouped_by_rel.assign(
+                entity_head=entity_head_mapped,
+                entity_tail=entity_tail_mapped
+            )
+            triplets_grouped_by_rel = triplets_grouped_by_rel.dropna(subset=['entity_head', 'entity_tail'])
+            
+            # Convert to int after dropping NaNs
+            triplets_grouped_by_rel['entity_head'] = triplets_grouped_by_rel['entity_head'].astype(int).astype(str)
+            triplets_grouped_by_rel['entity_tail'] = triplets_grouped_by_rel['entity_tail'].astype(int).astype(str)
             triplets_grouped_by_pid = defaultdict(list)
             for tuple in list(zip(triplets_grouped_by_rel.entity_head, triplets_grouped_by_rel.entity_tail)):
                 pid, entity_tail = tuple

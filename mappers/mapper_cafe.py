@@ -102,19 +102,20 @@ class MapperCAFE(MapperBase):
         user_df.local_id = user_df.local_id.apply(lambda x: f"user_{x}")
         user_df.uid = user_df.uid.apply(lambda x: f"user_{x}")
         user_df.rename({"uid": "name"}, axis=1, inplace=True)
-        all_entities_df = all_entities_df.append(user_df)
+        all_entities_df = pd.concat([all_entities_df, user_df], ignore_index=True)
+
 
 
         # Collecting product entities
         pid2kg_df = pd.read_csv(os.path.join(input_folder, "i2kg_map.txt"), sep="\t")
         pid2kg_df.insert(0, "local_id", [str(local_id) for local_id in range(pid2kg_df.shape[0])])
-        products_df = pid2kg_df[["local_id", "entity"]]
+        products_df = pid2kg_df[["local_id", "entity"]].copy()
         self.ratings_pid2new_id = dict(zip([str(pid) for pid in list(pid2kg_df.pid)], [str(pid) for pid in list(pid2kg_df.local_id)])) #local_id
-        products_df.local_id = products_df.local_id.apply(lambda x: f"product_{x}")
-        products_df["old_eid"] = products_df.entity.map(entity2old_eid)
+        products_df.loc[:, 'local_id'] = products_df.local_id.apply(lambda x: f"product_{x}")
+        products_df.loc[:, "old_eid"] = products_df.entity.map(entity2old_eid)
         assert products_df.old_eid.isnull().sum() == 0
         products_df.rename({"entity": "name"}, axis=1, inplace=True)
-        all_entities_df = all_entities_df.append(products_df)
+        all_entities_df = pd.concat([all_entities_df, products_df], ignore_index=True)
 
         # eid_df = pd.read_csv(os.path.join(input_folder, "e_map.txt"), sep="\t")
         # eid2entity = dict(zip([str(eid) for eid in list(eid_df.eid)], eid_df.entity))
@@ -129,7 +130,7 @@ class MapperCAFE(MapperBase):
             entity_by_type_df.insert(0, "local_id", [str(local_id) for local_id in range(entity_by_type_df.shape[0])])
             entity_by_type_df.local_id = entity_by_type_df.local_id.apply(lambda x: f"{entity_name}_{x}")
             entity_by_type_df["name"] = entity_by_type_df.old_eid.map(old_eid2entity)
-            all_entities_df = all_entities_df.append(entity_by_type_df)
+            all_entities_df = pd.concat([all_entities_df, entity_by_type_df], ignore_index=True)
 
         # Write kg_entities.txt.gz
         all_entities_df.reset_index(inplace=True)
@@ -144,8 +145,8 @@ class MapperCAFE(MapperBase):
                                compression="gzip")
 
         # Extract ratings id (uid, pid) to global id
-        user_entities_df = all_entities_df[all_entities_df.local_id.str.contains("user")]
-        user_entities_df.name = user_entities_df.name.apply(lambda x: x.split("_")[-1])
+        user_entities_df = all_entities_df[all_entities_df.local_id.str.contains("user")].copy()
+        user_entities_df.loc[:, 'name'] = user_entities_df.name.apply(lambda x: x.split("_")[-1])
         rating_uid2global_id = dict(zip(user_entities_df.name, user_entities_df.global_id))
 
         item2kg_df = pd.read_csv(os.path.join(input_folder, "i2kg_map.txt"), sep="\t")
@@ -170,8 +171,7 @@ class MapperCAFE(MapperBase):
                 interaction_triplets.append([pid, rev_main_interaction, uid])
 
         # Insert user interaction triplets to triplets_df
-        triplets_df = triplets_df.append \
-            (pd.DataFrame(interaction_triplets, columns=["entity_head", "relation", "entity_tail"], dtype="int64"))
+        triplets_df = pd.concat([triplets_df, pd.DataFrame(interaction_triplets, columns=["entity_head", "relation", "entity_tail"], dtype="int64")], ignore_index=True)
 
         old_eid2global_id = {}
         # Products
@@ -192,20 +192,18 @@ class MapperCAFE(MapperBase):
 
         # Insert other entities to kg_triplets df
         for rid, entity_name in rid2entity_name.items():
-            triplets_by_type = kg_df[kg_df.relation == rid]
+            triplets_by_type = kg_df[kg_df.relation == rid].copy()
             # Map triplets
-            triplets_by_type.entity_head = triplets_by_type.entity_head.map(old_eid2global_id[PRODUCT])
-            print(triplets_by_type.entity_head.isnull().sum())
-            triplets_by_type.entity_tail = triplets_by_type.entity_tail.map(old_eid2global_id[entity_name])
-            print(triplets_by_type.entity_tail.isnull().sum())
-            triplets_by_type.relation = triplets_by_type.relation.map(old_rid2new_rid)
+            triplets_by_type.loc[:, "entity_head"] = triplets_by_type["entity_head"].map(old_eid2global_id[PRODUCT])
+            triplets_by_type.loc[:, "entity_tail"] = triplets_by_type["entity_tail"].map(old_eid2global_id[entity_name])
+            triplets_by_type.loc[:, "relation"] = triplets_by_type["relation"].map(old_rid2new_rid)
             # Create reverse triplet
             rev_triplets_by_type = triplets_by_type.copy()
             rev_triplets_by_type.rename({"entity_head": "entity_tail", "entity_tail": "entity_head"}, axis=1, inplace=True)
             rev_triplets_by_type = rev_triplets_by_type[["entity_head", "relation", "entity_tail"]]
             rev_triplets_by_type.relation = rev_triplets_by_type.relation.map(rid2reverse_rid)
-            triplets_df = triplets_df.append(triplets_by_type)
-            triplets_df = triplets_df.append(rev_triplets_by_type)
+            triplets_df = pd.concat([triplets_df, triplets_by_type], ignore_index=True)
+            triplets_df = pd.concat([triplets_df, rev_triplets_by_type], ignore_index=True)
 
         triplets_df.to_csv(os.path.join(output_folder, "kg_triples.txt.gz"),
                            index=False,

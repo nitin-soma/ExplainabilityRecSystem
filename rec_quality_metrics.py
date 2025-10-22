@@ -23,7 +23,7 @@ Methods
 
 
 def mmr_at_k(hit_list, k):
-    r = np.asfarray(hit_list)[:k]
+    r = np.asarray(hit_list, dtype=float)[:k]
     hit_idxs = np.nonzero(r)
     if len(hit_idxs[0]) > 0:
         return 1 / (hit_idxs[0][0] + 1)
@@ -31,7 +31,7 @@ def mmr_at_k(hit_list, k):
 
 
 def dcg_at_k(hit_list, k, method=1):
-    r = np.asfarray(hit_list)[:k]
+    r = np.asarray(hit_list, dtype=float)[:k]
     if r.size:
         if method == 0:
             return r[0] + np.sum(r[1:] / np.log2(np.arange(2, r.size + 1)))
@@ -109,27 +109,39 @@ def exposure_pfairness(topk_items, pid2provider_popularity):
 
 def consumer_fairness(metrics_distrib, avg_metrics):
     # Compute consumer fairness
+    # Dynamically get the actual groups from the metrics data
     group_name_values = {
-        GENDER: ["M", "F"],
-        AGE: ["50-55", "45-49", "25-34", "56+", "18-24", "Under 18", "35-44"]
+        GENDER: [],
+        AGE: []
     }
+    
+    # Extract actual groups from the first metric
+    first_metric = list(avg_metrics.keys())[0]
+    for group in avg_metrics[first_metric].keys():
+        if group == OVERALL:
+            continue
+        # Determine if it's a gender or age group
+        if group in ["M", "F"]:
+            if group not in group_name_values[GENDER]:
+                group_name_values[GENDER].append(group)
+        else:
+            # Assume it's an age group
+            if group not in group_name_values[AGE]:
+                group_name_values[AGE].append(group)
+    
     cfairness_metrics = {}
     c_fairness_rows = []
     for group_class in [GENDER, AGE]:
         cfairness_metrics[group_class] = {}
         for metric, group_values in avg_metrics.items():
-            #if len(group_name_values[group_class]) == 2:
-            #    group1, group2 = group_name_values[group_class]
-            #    #statistically_significant = statistical_test(metrics_distrib[metric][group1], metrics_distrib[metric][group2]) TODO
-            #    cfairness_metrics[group_class][metric] = (group1, group2, avg_metrics[metric][group1] -
-            #                                           avg_metrics[metric][group2],) #statistically_significant) TODO
             if len(group_name_values[group_class]) >= 2:
                 pairwise_diffs = []
                 for group1 in group_name_values[group_class]:
                     for group2 in group_name_values[group_class]:
-                        if group1 != group2:
+                        if group1 != group2 and group1 in avg_metrics[metric] and group2 in avg_metrics[metric]:
                             pairwise_diffs.append(abs(avg_metrics[metric][group1] - avg_metrics[metric][group2]))
-                cfairness_metrics[group_class][metric] = (group_class, np.mean(pairwise_diffs), ) #statistically_significant) TODO
+                if len(pairwise_diffs) > 0:
+                    cfairness_metrics[group_class][metric] = (group_class, np.mean(pairwise_diffs), )
 
     return cfairness_metrics
 # REC_QUALITY_METRICS = [NDCG, MMR, SERENDIPITY, COVERAGE, DIVERSITY, NOVELTY]

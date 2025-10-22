@@ -411,6 +411,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--model', type=str, default=PGPR, help='which model to evaluate')
     parser.add_argument('--data', type=str, default=LFM1M, help='which dataset evaluate')
+    # Note: model and data names will be converted to lowercase in the code
     parser.add_argument('--create_topk', type=bool, default=True,
                         help='whether to create the topk from predicted paths or not')
     parser.add_argument('--k', type=int, default=100, help='size of the topk')
@@ -430,6 +431,10 @@ def main():
                         help='whether to save the distributions for every metric and group')
     parser.add_argument('--show_case_study', default=False, type=bool, help='whether to visualize a random user topk')
     args = parser.parse_args()
+
+    # Convert model name and dataset to lowercase for case-insensitive matching
+    args.model = args.model.lower()
+    args.data = args.data.lower()
 
     results_dir = get_result_dir(args.data, args.model)
 
