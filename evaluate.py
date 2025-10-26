@@ -74,8 +74,29 @@ def topk_from_paths(args, train_labels, test_labels):
             sorted_path = sorted(best_pred_paths[uid], key=lambda x: (x[0], x[1]), reverse=True)
         elif sort_by == 'prob':
             sorted_path = sorted(best_pred_paths[uid], key=lambda x: (x[1], x[0]), reverse=True)
-        topk_pids = [p[-1][2] for _, _, p in sorted_path[:K]]  # from largest to smallest
-        topk_paths = [(path_tuple[-1][-1][2],) + path_tuple for path_tuple in sorted_path[:K]] # paths for the top10
+        
+        # Apply diversity penalty
+        diversity_weight = 0.15
+        used_patterns = set()
+        diversified_paths = []
+        
+        for path_score, path_prob, path in sorted_path:
+            # Extract path pattern (relation sequence)
+            pattern = tuple([step[0] for step in path[1:]])  # Skip first self_loop
+            
+            if pattern in used_patterns:
+                # Apply diversity penalty
+                adjusted_score = path_score * (1 - diversity_weight)
+                diversified_paths.append((adjusted_score, path_prob, path))
+            else:
+                used_patterns.add(pattern)
+                diversified_paths.append((path_score, path_prob, path))
+        
+        # Re-sort after applying diversity penalty
+        diversified_paths = sorted(diversified_paths, key=lambda x: (x[0], x[1]), reverse=True)
+        
+        topk_pids = [p[-1][2] for _, _, p in diversified_paths[:K]]  # from largest to smallest
+        topk_paths = [(path_tuple[-1][-1][2],) + path_tuple for path_tuple in diversified_paths[:K]] # paths for the top10
 
         # add up to 10 pids if not enough, this product will not be explainable by a path
         if args.add_products and len(topk_pids) < K:

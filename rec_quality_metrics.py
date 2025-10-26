@@ -42,7 +42,7 @@ def dcg_at_k(hit_list, k, method=1):
     return 0.
 
 
-def ndcg_at_k(hit_list, k, method=0):
+def ndcg_at_k(hit_list, k, method=1):
     dcg_max = dcg_at_k(sorted(hit_list, reverse=True), k, method)
     if not dcg_max:
         return 0.
