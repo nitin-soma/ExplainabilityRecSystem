@@ -47,9 +47,9 @@ class ActorCritic(nn.Module):
     def forward(self, inputs):
         state, act_mask = inputs  # state: [bs, state_dim], act_mask: [bs, act_dim]
         x = self.l1(state)
-        x = F.dropout(F.elu(x), p=0.5)
+        x = F.dropout(F.elu(x), p=0.3)
         out = self.l2(x)
-        x = F.dropout(F.elu(out), p=0.5)
+        x = F.dropout(F.elu(out), p=0.3)
 
         actor_logits = self.actor(x)
         #actor_logits[1 - act_mask] = -999999.0
@@ -299,7 +299,7 @@ def main():
     parser.add_argument('--max_acts', type=int, default=250, help='Max number of actions.')
     parser.add_argument('--max_path_len', type=int, default=3, help='Max path length.')
     parser.add_argument('--gamma', type=float, default=0.99, help='reward discount factor.')
-    parser.add_argument('--ent_weight', type=float, default=1e-3, help='weight factor for entropy loss')
+    parser.add_argument('--ent_weight', type=float, default=0.01, help='weight factor for entropy loss')
     parser.add_argument('--act_dropout', type=float, default=0, help='action dropout rate.')
     parser.add_argument('--state_history', type=int, default=1, help='state history length')
     parser.add_argument('--hidden', type=int, nargs='*', default=[512, 256], help='number of samples')

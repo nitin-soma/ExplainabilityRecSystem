@@ -189,18 +189,24 @@ def save_output(dataset_name, pred_paths):
     if not os.path.isdir(extracted_path_dir):
         os.makedirs(extracted_path_dir)
 
-    print("Normalizing items scores...")
-    # Get min and max score to performe normalization between 0 and 1
-    score_list = []
-    for uid, pid in pred_paths.items():
-        for pid, path_list in pred_paths[uid].items():
-            for path in path_list:
-                score_list.append(float(path[0]))
-    min_score = min(score_list)
-    max_score = max(score_list)
-
+    print("Normalizing items scores per user...")
+    # Normalize scores within each user (per-user normalization)
     print("Saving pred_paths...")
     for uid in pred_paths.keys():
+        # Get min and max score for this specific user
+        user_score_list = []
+        for pid in pred_paths[uid].keys():
+            for path in pred_paths[uid][pid]:
+                user_score_list.append(float(path[0]))
+        
+        if len(user_score_list) > 0:
+            min_score = min(user_score_list)
+            max_score = max(user_score_list)
+        else:
+            min_score = 0.0
+            max_score = 1.0
+        
+        # Normalize using user-specific statistics
         curr_pred_paths = pred_paths[uid]
         for pid in curr_pred_paths.keys():
             curr_pred_paths_for_pid = curr_pred_paths[pid]
@@ -208,7 +214,7 @@ def save_output(dataset_name, pred_paths):
                 path_score = pred_paths[uid][pid][i][0]
                 path_prob = pred_paths[uid][pid][i][1]
                 path = pred_paths[uid][pid][i][2]
-                new_path_score = (float(path_score) - min_score) / (max_score - min_score)
+                new_path_score = (float(path_score) - min_score) / (max_score - min_score + 1e-8)
                 pred_paths[uid][pid][i] = (new_path_score, path_prob, path)
     with open(extracted_path_dir + "/pred_paths.pkl", 'wb') as pred_paths_file:
         pickle.dump(pred_paths, pred_paths_file)
@@ -276,7 +282,29 @@ def evaluate_paths(dataset_name, pred_paths, emb_scores, train_labels, test_labe
 
     for uid in best_pred_paths:
         if sort_by == 'score':
-            sorted_path = sorted(best_pred_paths[uid], key=lambda x: (x[0], x[1]), reverse=True)
+            # Weighted combination of score and probability
+            alpha = 0.6
+            paths_with_combined = []
+            for path_score, path_prob, path in best_pred_paths[uid]:
+                paths_with_combined.append((path_score, path_prob, path))
+            
+            if len(paths_with_combined) > 0:
+                scores = [x[0] for x in paths_with_combined]
+                probs = [x[1] for x in paths_with_combined]
+                min_score, max_score = min(scores), max(scores)
+                min_prob, max_prob = min(probs), max(probs)
+                
+                combined_scores = []
+                for path_score, path_prob, path in paths_with_combined:
+                    score_norm = (path_score - min_score) / (max_score - min_score + 1e-8)
+                    prob_norm = (path_prob - min_prob) / (max_prob - min_prob + 1e-8)
+                    combined = alpha * score_norm + (1 - alpha) * prob_norm
+                    combined_scores.append((combined, path_score, path_prob, path))
+                
+                sorted_path = sorted(combined_scores, key=lambda x: x[0], reverse=True)
+                sorted_path = [(x[1], x[2], x[3]) for x in sorted_path]
+            else:
+                sorted_path = []
         elif sort_by == 'prob':
             sorted_path = sorted(best_pred_paths[uid], key=lambda x: (x[1], x[0]), reverse=True)
         top10_pids = [p[-1][2] for _, _, p in sorted_path[:10]]  # from largest to smallest
@@ -340,7 +368,7 @@ if __name__ == '__main__':
     parser.add_argument('--state_history', type=int, default=1, help='state history length')
     parser.add_argument('--hidden', type=int, nargs='*', default=[512, 256], help='number of samples')
     parser.add_argument('--add_products', type=boolean, default=True, help='Add predicted products up to 10')
-    parser.add_argument('--topk', type=list, nargs='*', default=[25, 5, 1], help='number of samples')
+    parser.add_argument('--topk', type=int, nargs='*', default=[100, 20, 5], help='number of samples')
     parser.add_argument('--run_path', type=boolean, default=True, help='Generate predicted path? (takes long time)')
     parser.add_argument('--run_eval', type=boolean, default=True, help='Run evaluation?')
     parser.add_argument('--save_paths', type=boolean, default=True, help='Save paths')

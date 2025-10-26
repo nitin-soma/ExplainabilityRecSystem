@@ -1,0 +1,1 @@
+{"dataset": "lfm1m", "name": "train_transe_model", "seed": 123, "gpu": "0", "epochs": 30, "batch_size": 64, "lr": 0.5, "weight_decay": 0, "l2_lambda": 0, "max_grad_norm": 5.0, "embed_size": 100, "num_neg_samples": 5, "steps_per_checkpoint": 200, "do_validation": true}

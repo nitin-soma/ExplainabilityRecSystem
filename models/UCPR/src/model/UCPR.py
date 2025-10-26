@@ -33,8 +33,7 @@ class UCPR(AC_lstm_mf_dummy):
         self.scalar = nn.Parameter(torch.Tensor([args.lambda_num]), requires_grad=True)
         print('args.lambda_num = ', args.lambda_num)
 
-        self.dummy_rela = torch.ones(max(self.user_triplet_set) * 2 + 1, 1, self.embed_size)
-        self.dummy_rela = nn.Parameter(self.dummy_rela, requires_grad=True).to(self.device)
+        self.dummy_rela = nn.Parameter(torch.ones(max(self.user_triplet_set) * 2 + 1, 1, self.embed_size), requires_grad=True).to(self.device)
         self.dummy_rela_emb = nn.Embedding(max(self.user_triplet_set) * 2 + 1, self.embed_size * self.embed_size).to(self.device)
 
 
@@ -86,14 +85,14 @@ class UCPR(AC_lstm_mf_dummy):
         self.v_query = []
         self.t_u_query = []
         for i in range(self.reasoning_step):
-            self.rn_state_tr_query.append(nn.Linear(self.embed_size * 2, self.embed_size).cuda())
-            self.update_rn_state.append(nn.Linear(self.embed_size * 2, self.embed_size).cuda())
-            self.rn_query_st_tr.append(nn.Linear(self.embed_size * (self.p_hop), self.embed_size).cuda())
+            self.rn_state_tr_query.append(nn.Linear(self.embed_size * 2, self.embed_size).to(self.device))
+            self.update_rn_state.append(nn.Linear(self.embed_size * 2, self.embed_size).to(self.device))
+            self.rn_query_st_tr.append(nn.Linear(self.embed_size * (self.p_hop), self.embed_size).to(self.device))
 
-            self.rh_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).cuda())
-            self.o_r_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).cuda())
-            self.v_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).cuda())
-            self.t_u_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).cuda())
+            self.rh_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).to(self.device))
+            self.o_r_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).to(self.device))
+            self.v_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).to(self.device))
+            self.t_u_query.append(nn.Linear(self.embed_size, self.embed_size, bias=False).to(self.device))
 
         self.rn_state_tr_query = nn.ModuleList(self.rn_state_tr_query)
         self.update_rn_state = nn.ModuleList(self.update_rn_state)
@@ -104,7 +103,7 @@ class UCPR(AC_lstm_mf_dummy):
         self.v_query = nn.ModuleList(self.v_query)
         self.t_u_query = nn.ModuleList(self.t_u_query)
 
-        self.rn_cal_state_prop = nn.Linear(self.embed_size, 1, bias=False).cuda()
+        self.rn_cal_state_prop = nn.Linear(self.embed_size, 1, bias=False).to(self.device)
 
     def bulid_mode_user(self):
 
@@ -112,7 +111,7 @@ class UCPR(AC_lstm_mf_dummy):
         
         self.update_us_tr = []
         for hop in range(self.p_hop):
-            self.update_us_tr.append(nn.Linear(self.embed_size * 2, self.embed_size).cuda())
+            self.update_us_tr.append(nn.Linear(self.embed_size * 2, self.embed_size).to(self.device))
         self.update_us_tr = nn.ModuleList(self.update_us_tr)
 
         self.cal_state_prop = nn.Linear(self.embed_size * 3, 1)
